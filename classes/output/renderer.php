@@ -27,7 +27,8 @@ namespace block_smooth_dashboard\output;
 use core\output\plugin_renderer_base;
 
 /**
- * Renders the dashboard with block_smooth_dashboard/main.
+ * Renders the dashboard with block_smooth_dashboard/main, and a child's dashboard for their parent
+ * with block_smooth_dashboard/parent.
  */
 class renderer extends plugin_renderer_base {
     /**
@@ -38,5 +39,15 @@ class renderer extends plugin_renderer_base {
      */
     protected function render_dashboard(dashboard $dashboard): string {
         return $this->render_from_template('block_smooth_dashboard/main', $dashboard->export_for_template($this));
+    }
+
+    /**
+     * A child's dashboard, for their parent.
+     *
+     * @param child_dashboard $dashboard
+     * @return string HTML.
+     */
+    protected function render_child_dashboard(child_dashboard $dashboard): string {
+        return $this->render_from_template('block_smooth_dashboard/parent', $dashboard->export_for_template($this));
     }
 }

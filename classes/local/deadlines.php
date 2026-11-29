@@ -53,6 +53,8 @@ class deadlines {
      * @param int|null $now The current time (for tests).
      * @param \stdClass[]|null $courses The user's courses, keyed by id: quiz attempts waiting for
      *     manual grading in those the user grades are added (quizzes have no calendar event for it).
+     * @param \stdClass|null $user Whose items, for another user than the current one (a parent's
+     *     child): their calendar, their overrides and extensions, and the activities as they see them.
      * @return array[] Each with id, cmid, instance, modname, name, courseid, course, type (due,
      *     open, close, gradingdue, tograde or other), time, extended (an assignment extension moved it),
      *     url, actionname, actionurl, actionable and itemcount.
@@ -63,7 +65,8 @@ class deadlines {
         int $overduedays,
         int $limit,
         ?int $now = null,
-        ?array $courses = null
+        ?array $courses = null,
+        ?\stdClass $user = null
     ): array {
         if (!$modules || $limit < 1) {
             return [];
@@ -72,30 +75,40 @@ class deadlines {
         $from = $now - $overduedays * DAYSECS;
         $to = $now + $days * DAYSECS;
         $modules = array_flip($modules);
+        // Another user's calendar is read as that user; the calendar is set back afterwards.
+        $userid = $user ? (int) $user->id : 0;
+        $requester = $userid ? \core_calendar\local\event\container::get_requesting_user() : 0;
 
         $rows = [];
         $after = null;
-        for ($page = 0; $page < self::MAX_PAGES && count($rows) < $limit; $page++) {
-            $events = calendar_api::get_action_events_by_timesort($from, $to, $after, self::PAGE, true);
-            foreach ($events as $event) {
-                $after = $event->get_id();
-                $row = self::export($event, $modules);
-                if ($row && !self::missed($row, $now)) {
-                    $rows[] = $row;
-                    if (count($rows) >= $limit) {
-                        break;
+        try {
+            for ($page = 0; $page < self::MAX_PAGES && count($rows) < $limit; $page++) {
+                $events = $userid ? calendar_api::get_action_events_by_timesort($from, $to, $after, self::PAGE, true, $user)
+                    : calendar_api::get_action_events_by_timesort($from, $to, $after, self::PAGE, true);
+                foreach ($events as $event) {
+                    $after = $event->get_id();
+                    $row = self::export($event, $modules, $userid);
+                    if ($row && !self::missed($row, $now)) {
+                        $rows[] = $row;
+                        if (count($rows) >= $limit) {
+                            break;
+                        }
                     }
                 }
+                if (count($events) < self::PAGE) {
+                    break;
+                }
             }
-            if (count($events) < self::PAGE) {
-                break;
+            if (isset($modules['assign'])) {
+                $rows = self::apply_extensions($rows, $modules, $from, $to, $userid);
+                $rows = array_values(array_filter($rows, function (array $row) use ($now) {
+                    return !self::missed($row, $now);
+                }));
             }
-        }
-        if (isset($modules['assign'])) {
-            $rows = self::apply_extensions($rows, $modules, $from, $to);
-            $rows = array_values(array_filter($rows, function (array $row) use ($now) {
-                return !self::missed($row, $now);
-            }));
+        } finally {
+            if ($userid) {
+                \core_calendar\local\event\container::set_requesting_user($requester);
+            }
         }
         if (isset($modules['quiz']) && $courses) {
             $rows = array_merge($rows, self::quiz_grading($courses));
@@ -191,14 +204,16 @@ class deadlines {
      * @param array $modules Module names as keys.
      * @param int $from
      * @param int $to
+     * @param int $userid Whose extensions: 0 for the current user.
      * @return array[]
      */
-    protected static function apply_extensions(array $rows, array $modules, int $from, int $to): array {
+    protected static function apply_extensions(array $rows, array $modules, int $from, int $to, int $userid = 0): array {
         global $DB, $USER;
+        $uid = $userid ?: $USER->id;
         $extensions = $DB->get_records_select_menu(
             'assign_user_flags',
             'userid = :userid AND extensionduedate >= :from AND extensionduedate <= :to',
-            ['userid' => $USER->id, 'from' => $from, 'to' => $to],
+            ['userid' => $uid, 'from' => $from, 'to' => $to],
             '',
             'assignment, extensionduedate'
         );
@@ -212,7 +227,7 @@ class deadlines {
         [$insql, $params] = $DB->get_in_or_equal(array_keys($extensions), SQL_PARAMS_NAMED);
         // The assignment's own due event (no priority; its userid is whoever created it), or the
         // user's override event (with a priority).
-        $params += ['modulename' => 'assign', 'eventtype' => 'due', 'userid' => $USER->id];
+        $params += ['modulename' => 'assign', 'eventtype' => 'due', 'userid' => $uid];
         $records = $DB->get_records_select(
             'event',
             "modulename = :modulename AND eventtype = :eventtype AND instance $insql AND groupid = 0
@@ -227,14 +242,14 @@ class deadlines {
                 $chosen[$record->instance] = $record;
             }
         }
-        \core_calendar\local\event\container::set_requesting_user($USER->id);
+        \core_calendar\local\event\container::set_requesting_user($uid);
         $factory = \core_calendar\local\event\container::get_event_factory();
         foreach ($chosen as $record) {
             $event = $factory->create_instance($record);
             if (!$event instanceof action_event_interface) {
                 continue;
             }
-            $row = self::export($event, $modules);
+            $row = self::export($event, $modules, $userid);
             if ($row) {
                 $row['time'] = max($row['time'], (int) $extensions[$record->instance]);
                 $row['extended'] = true;
@@ -249,15 +264,25 @@ class deadlines {
      *
      * @param action_event_interface $event
      * @param array $modules Module names as keys.
+     * @param int $userid Whose item: 0 for the current user.
      * @return array|null
      */
-    protected static function export(action_event_interface $event, array $modules): ?array {
+    protected static function export(action_event_interface $event, array $modules, int $userid = 0): ?array {
         $cmproxy = $event->get_course_module();
         if (!$cmproxy || !isset($modules[$cmproxy->get('modname')])) {
             return null;
         }
-        /** @var \cm_info $cm */
-        $cm = $cmproxy->get_proxied_instance();
+        if ($userid) {
+            // The calendar's activity is the logged-in user's view of it: use the user's own.
+            $instances = get_fast_modinfo($cmproxy->get('course'), $userid)->instances;
+            $cm = $instances[$cmproxy->get('modname')][$cmproxy->get('instance')] ?? null;
+            if (!$cm) {
+                return null;
+            }
+        } else {
+            /** @var \cm_info $cm */
+            $cm = $cmproxy->get_proxied_instance();
+        }
         if (!$cm->uservisible) {
             return null;
         }

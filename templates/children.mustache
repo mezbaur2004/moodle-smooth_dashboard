@@ -1,0 +1,59 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_smooth_dashboard/children
+
+    A parent's switch between their children's dashboards (and their own, when they have
+    courses). The dashboard shown is not a link. Standalone above the parent's own dashboard,
+    it brings the dashboard's frame with it.
+
+    Example context (json):
+    {
+        "standalone": false, "hasviews": true,
+        "views": [
+            {"id": 16, "name": "Anika Rahman", "picture": "", "url": "#", "active": true, "own": false},
+            {"id": 13, "name": "Sazzad Hossain", "picture": "", "url": "#", "active": false, "own": false},
+            {"id": 124, "name": "My dashboard", "picture": "", "url": "#", "active": false, "own": true}
+        ]
+    }
+}}
+{{#hasviews}}
+{{#standalone}}<div class="sd sd-parent-own">{{/standalone}}
+<nav class="sd-kids" aria-label="{{#str}}children, block_smooth_dashboard{{/str}}">
+    <ul class="sd-kids-list">
+        {{#views}}
+        <li>
+            {{#active}}
+            <span class="sd-kid is-active{{#own}} is-own{{/own}}" aria-current="page">
+                {{^own}}<span class="sd-kid-picture" aria-hidden="true">{{{picture}}}</span>{{/own}}
+                {{#own}}<span class="sd-kid-picture" aria-hidden="true"><svg class="sd-icon" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></span>{{/own}}
+                <span class="sd-kid-name">{{name}}</span>
+            </span>
+            {{/active}}
+            {{^active}}
+            <a class="sd-kid{{#own}} is-own{{/own}}" href="{{url}}">
+                {{^own}}<span class="sd-kid-picture" aria-hidden="true">{{{picture}}}</span>{{/own}}
+                {{#own}}<span class="sd-kid-picture" aria-hidden="true"><svg class="sd-icon" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg></span>{{/own}}
+                <span class="sd-kid-name">{{name}}</span>
+            </a>
+            {{/active}}
+        </li>
+        {{/views}}
+    </ul>
+</nav>
+{{#standalone}}</div>{{/standalone}}
+{{/hasviews}}

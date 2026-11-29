@@ -110,6 +110,103 @@ class content {
     }
 
     /**
+     * Build a child's dashboard for their parent (the current user), read-only: what the child
+     * sees of their classes, what is due and their courses, judged by the child's own access,
+     * groups, overrides and extensions. Course cards add the child's grades (only those the
+     * child can see), teachers and the progress report, and every course in progress gets one,
+     * including courses the child removed from view. Leaderboards are left out: they are written
+     * for the student looking at them.
+     *
+     * @param \stdClass|null $child The child, null for a parent with no children linked.
+     * @param int|null $now The current time (for tests).
+     * @return array Like build(), with child; showclasses covers both class sections, and each
+     *     card has grades (see grades::for_course()), teachers and reporturl.
+     */
+    public static function build_for_child(?\stdClass $child, ?int $now = null): array {
+        global $USER;
+        $now = $now ?? time();
+        $data = [
+            'now' => $now,
+            'child' => $child,
+            'greeting' => config::show('greeting'),
+            'classes' => null,
+            'shownextclass' => false,
+            'showclasses' => config::show('nextclass') || config::show('classes'),
+            'deadlines' => null,
+            'courses' => null,
+            'rankings' => null,
+            'attendance' => [],
+            'coursestotal' => 0,
+            'rooms' => [],
+        ];
+        if (!$child) {
+            return ['showclasses' => false] + $data;
+        }
+        $childid = (int) $child->id;
+        $enrolled = courses::enrolled_for($childid);
+        $inprogress = courses::in_progress($enrolled, $childid, true);
+
+        if ($data['showclasses']) {
+            $data['classes'] = schedule::upcoming(
+                $enrolled,
+                config::number('classescount') + 1,
+                config::number('classesdays'),
+                $now,
+                $childid
+            );
+            $data['rooms'] = schedule::rooms($enrolled, config::number('classescount'), $childid);
+        }
+        if (config::show('deadlines')) {
+            $data['deadlines'] = deadlines::upcoming(
+                config::deadline_modules(),
+                config::number('deadlinesdays'),
+                config::number('overduedays'),
+                config::number('deadlinescount'),
+                $now,
+                null,
+                $child
+            );
+        }
+        if (config::show('courses')) {
+            $data['courses'] = [];
+            foreach ($inprogress as $course) {
+                $card = courses::card($course, $childid, config::number('todocount'), $now);
+                $card['grades'] = grades::for_course($course, $childid);
+                $card['teachers'] = teachers::for_course($course, $childid, (int) $USER->id);
+                $card['reporturl'] = self::report_url($childid, (int) $course->id);
+                $data['courses'][] = $card;
+            }
+            $data['coursestotal'] = count($inprogress);
+            if (config::show('attendance') && attendance::available()) {
+                $data['attendance'] = attendance::for_courses($inprogress, $childid);
+            }
+        }
+        return $data;
+    }
+
+    /**
+     * The child's progress report for a course in local_academicreports, which checks that the
+     * viewer is the child's parent.
+     *
+     * @param int $childid
+     * @param int $courseid
+     * @return string|null Null without local_academicreports, or when the child is not a student
+     *     in the course (the report page would not offer it).
+     */
+    protected static function report_url(int $childid, int $courseid): ?string {
+        if (
+            !\core_component::get_component_directory('local_academicreports')
+                || !class_exists(\local_academicreports\local\access::class)
+                || !method_exists(\local_academicreports\local\access::class, 'is_student_in_course')
+                || !\local_academicreports\local\access::is_student_in_course($childid, $courseid)
+        ) {
+            return null;
+        }
+        return (new \moodle_url('/local/academicreports/index.php', ['childid' => $childid, 'childcourseid' => $courseid]))
+            ->out(false);
+    }
+
+    /**
      * Whether there is nothing at all to show.
      *
      * @param array $data From build().

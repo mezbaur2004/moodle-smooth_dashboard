@@ -43,7 +43,8 @@ class config {
     /**
      * Whether a section is switched on.
      *
-     * @param string $section greeting, nextclass, classes, deadlines, courses, leaderboard or attendance.
+     * @param string $section greeting, nextclass, classes, deadlines, courses, leaderboard, attendance or
+     *     parents.
      * @return bool
      */
     public static function show(string $section): bool {

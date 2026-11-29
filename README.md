@@ -21,8 +21,28 @@ Teachers see the same layout: their classes, the grading the calendar asks of th
 attempts waiting for manual grading, their courses (without progress, which Moodle only tracks for
 students) and the leaderboards.
 
-Users with no courses of their own, such as parents and office staff, see nothing from the block:
-an empty student dashboard would tell a parent their child has no classes.
+Parents see their children's dashboards instead (see *Parents* below). Other users with no
+courses of their own, such as office staff, see nothing from the block.
+
+## Parents
+
+With local_parentmanager installed, a user marked as
+a parent there sees one of their children's dashboards, read-only, with a switch between their
+children (the choice is kept for the session). It is the child's own view of their day: the
+child's classes, what is due for them (with their overrides and extensions), and a card for every
+course they have in progress with progress, what is left to do, Zoom attendance, the grades the
+child can see in their own user report (no hidden items or grades, totals as the course's *Hide
+totals if they contain hidden items* setting says), their teachers (with *Message* where Moodle
+lets the parent message them) and a link to the child's progress report in local_academicreports.
+Nothing links into the child's courses or activities, which the parent cannot open, and there are
+no leaderboards, which are written for the student looking at them.
+
+A parent who also has courses of their own (a teacher, say) starts on their own, usual dashboard
+and can switch to their children's. A parent with no children linked is told so. In the Moodle
+app, a parent with no courses of their own sees all their children one under the other.
+
+Everyone who is not a parent gets exactly the dashboard they had. The *Parents* setting switches
+the parent view off.
 
 
 ## Requirements
@@ -32,6 +52,7 @@ an empty student dashboard would tell a parent their child has no classes.
   - [mod_zoom](https://github.com/ncstate-delta/moodle-mod_zoom) for *Next class* and *Coming up*
   - [mod_leaderboard](https://github.com/mezbaur2004/moodle-leaderboard) for leaderboard places
   - [local_zoomattendance](https://github.com/mezbaur2004/moodle-local_zoomattendance) for attendance
+  - local_parentmanager for the parent view, and local_academicreports for its progress report links
 
 ## Installing
 
@@ -57,7 +78,7 @@ The block only goes on the Dashboard. One per page.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| Greeting, Next class, Coming up, Due soon, My courses, Leaderboards, Zoom attendance | on | Switch each section on or off |
+| Greeting, Next class, Coming up, Due soon, My courses, Leaderboards, Zoom attendance, Parents | on | Switch each section on or off |
 | Accent colour | theme's primary colour | Next class card, buttons and progress bars |
 | Second accent colour | violet | The Next class card fades into it |
 | Classes listed | 5 | Classes in *Coming up* after the next one |
@@ -115,7 +136,7 @@ the browser supports it, with plain colours otherwise.
 
 ## Privacy
 
-The block stores no personal data.
+The block stores no personal data. A parent's choice of child is kept in their session only.
 
 ## For developers
 
