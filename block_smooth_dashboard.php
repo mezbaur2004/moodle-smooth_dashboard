@@ -24,11 +24,13 @@
 
 use block_smooth_dashboard\local\content;
 use block_smooth_dashboard\output\dashboard;
+use block_smooth_dashboard\output\parent_view;
 
 /**
  * A student's day at a glance on the Dashboard: the next Zoom class with a live countdown, the
  * classes after it, quizzes and assignments due soon, course progress with what is left to do,
- * Zoom attendance and leaderboard places, across every course they are in.
+ * Zoom attendance and leaderboard places, across every course they are in. A parent sees their
+ * children's instead (see output\parent_view).
  */
 class block_smooth_dashboard extends block_base {
     /**
@@ -85,6 +87,12 @@ class block_smooth_dashboard extends block_base {
         }
         $this->content = (object) ['text' => '', 'footer' => ''];
         if (!isloggedin() || isguestuser()) {
+            return $this->content;
+        }
+        // A parent sees their children's dashboards; everyone else the usual one.
+        $parentview = parent_view::for_user();
+        if ($parentview) {
+            $this->content->text = $parentview->render($this->page->get_renderer('block_smooth_dashboard'));
             return $this->content;
         }
         $data = content::build();

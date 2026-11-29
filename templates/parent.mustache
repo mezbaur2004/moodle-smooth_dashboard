@@ -1,0 +1,262 @@
+{{!
+    This file is part of Moodle - https://moodle.org/
+
+    Moodle is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Moodle is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
+}}
+{{!
+    @template block_smooth_dashboard/parent
+
+    A child's dashboard for their parent: the greeting (to the parent, with the child's day), the
+    switch between children, the child's classes and what is due, and a card per course in
+    progress with progress, what is left to do, attendance, grades, teachers and the progress
+    report. The parent cannot open the child's courses or activities, so nothing links to them.
+
+    Names from format_string() and grades are already HTML-safe and use triple braces; everything
+    else is plain text.
+
+    Example context (json):
+    {
+        "uniqid": "smooth-dashboard-1", "style": "",
+        "greeting": {"text": "Good evening, Karim", "date": "Monday, 30 November 2026",
+            "summarylabel": "Anika Rahman's day at a glance", "chips": [{"text": "1 class today", "kind": "class"}]},
+        "hasviews": true,
+        "views": [{"id": 16, "name": "Anika Rahman", "picture": "", "url": "#", "active": true, "own": false}],
+        "child": {"id": 16, "name": "Anika Rahman"},
+        "showside": true,
+        "showclasses": true, "hasclasses": true, "hasrooms": false, "rooms": [],
+        "classes": [{"name": "Physics live class", "course": "Physics 101", "day": "Today", "daynum": "30", "month": "Nov",
+            "range": "7:00 PM – 8:30 PM", "istoday": true, "islive": false, "soon": true}],
+        "showdeadlines": true, "hasdeadlines": true,
+        "deadlines": [{"name": "Essay 2", "course": "English", "modtype": "Assignment", "modname": "assign", "iconurl": "#",
+            "actionable": true, "status": "today", "statustext": "Today", "when": "Due today, 11:59 PM"}],
+        "showcourses": true, "hascourses": true,
+        "courses": [{"id": 2, "name": "Physics 101", "image": "#", "hasprogress": true, "progress": 40,
+            "done": false, "todotext": "5 to do", "hastodo": true, "todomore": 2,
+            "todo": [{"name": "Quiz 3", "iconurl": "#", "modtype": "Quiz", "failed": false}],
+            "attendance": {"text": "92% attendance", "level": "good", "low": false},
+            "gradetotal": "Course total: 78.00 / 100.00", "hasmeta": true,
+            "hasgradeitems": true, "gradecount": 1,
+            "gradeitems": [{"name": "Quiz 1", "grade": "8.00 / 10.00", "graded": true}],
+            "hasteachers": true, "teachers": [{"name": "Nusrat Jahan", "messageurl": "#"}],
+            "reporturl": "#"}]
+    }
+}}
+<div class="sd sd-parent" id="{{uniqid}}" data-region="smooth-dashboard"{{#style}} style="{{style}}"{{/style}}>
+    {{#greeting}}
+    <header class="sd-hello">
+        <div>
+            <h3 class="sd-hello-title">{{text}}</h3>
+            <p class="sd-hello-date">{{date}}</p>
+        </div>
+        {{#summarylabel}}
+        <ul class="sd-chips" aria-label="{{summarylabel}}">
+            {{#chips}}<li class="sd-chip sd-chip-{{kind}}">{{text}}</li>{{/chips}}
+        </ul>
+        {{/summarylabel}}
+    </header>
+    {{/greeting}}
+
+    {{> block_smooth_dashboard/children }}
+
+    {{^child}}
+    <section class="sd-card sd-nochildren">
+        <p class="sd-empty">{{#str}}nochildren, block_smooth_dashboard{{/str}}</p>
+    </section>
+    {{/child}}
+
+    {{#child}}
+    {{#showside}}
+    <div class="sd-grid">
+        {{#showclasses}}
+        <section class="sd-card" aria-labelledby="{{uniqid}}-classes">
+            <div class="sd-card-head">
+                <h4 class="sd-card-title" id="{{uniqid}}-classes">
+                    <span class="sd-card-icon sd-tone-blue" aria-hidden="true"><svg class="sd-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></span>
+                    {{#str}}classes, block_smooth_dashboard{{/str}}
+                </h4>
+            </div>
+            {{#hasclasses}}
+            <ul class="sd-list">
+                {{#classes}}
+                <li class="sd-item">
+                    <div class="sd-date{{#istoday}} is-today{{/istoday}}" aria-hidden="true">
+                        <span class="sd-date-day">{{daynum}}</span>
+                        <span class="sd-date-month">{{month}}</span>
+                    </div>
+                    <div class="sd-item-body">
+                        <div class="sd-item-row">
+                            <span class="sd-item-title">{{{name}}}</span>
+                            {{#islive}}<span class="sd-status sd-status-live">{{#str}}livenow, block_smooth_dashboard{{/str}}</span>{{/islive}}
+                            {{#soon}}<span class="sd-status sd-status-today">{{#str}}startingsoon, block_smooth_dashboard{{/str}}</span>{{/soon}}
+                        </div>
+                        <div class="sd-item-sub">{{{course}}}</div>
+                        <div class="sd-item-sub"><span class="sd-strong">{{day}}</span> · {{range}}</div>
+                    </div>
+                </li>
+                {{/classes}}
+            </ul>
+            {{/hasclasses}}
+            {{^hasclasses}}
+            <p class="sd-empty">{{#str}}noclasses, block_smooth_dashboard{{/str}}</p>
+            {{#hasrooms}}
+            <div class="sd-todo sd-parent-rooms">
+                <div class="sd-todo-title">{{#str}}classesnotime, block_smooth_dashboard{{/str}}</div>
+                <ul class="sd-todo-list">
+                    {{#rooms}}
+                    <li><span class="sd-todo-name">{{{name}}}</span><span class="sd-item-sub">· {{{course}}}</span></li>
+                    {{/rooms}}
+                </ul>
+            </div>
+            {{/hasrooms}}
+            {{/hasclasses}}
+        </section>
+        {{/showclasses}}
+
+        {{#showdeadlines}}
+        <section class="sd-card" aria-labelledby="{{uniqid}}-deadlines">
+            <div class="sd-card-head">
+                <h4 class="sd-card-title" id="{{uniqid}}-deadlines">
+                    <span class="sd-card-icon sd-tone-orange" aria-hidden="true"><svg class="sd-icon" viewBox="0 0 24 24"><path d="M9 4h6M12 4v3"/><circle cx="12" cy="14" r="7"/><path d="M12 11v3l2 1"/></svg></span>
+                    {{#str}}duesoon, block_smooth_dashboard{{/str}}
+                </h4>
+            </div>
+            {{#hasdeadlines}}
+            <ul class="sd-list">
+                {{#deadlines}}
+                <li class="sd-item is-{{status}}">
+                    <span class="sd-mod sd-mod-{{modname}}" aria-hidden="true"><img src="{{iconurl}}" alt=""></span>
+                    <div class="sd-item-body">
+                        <div class="sd-item-row">
+                            <span class="sd-item-title">{{{name}}}</span>
+                            <span class="sd-status sd-status-{{status}}">{{statustext}}</span>
+                        </div>
+                        <div class="sd-item-sub">{{modtype}} · {{{course}}}</div>
+                        <div class="sd-item-row sd-item-foot">
+                            <span class="sd-item-sub">{{when}}</span>
+                            {{^actionable}}<span class="sd-action is-disabled">{{#str}}notopenyet, block_smooth_dashboard{{/str}}</span>{{/actionable}}
+                        </div>
+                    </div>
+                </li>
+                {{/deadlines}}
+            </ul>
+            {{/hasdeadlines}}
+            {{^hasdeadlines}}
+            <div class="sd-allclear">
+                <span class="sd-card-icon sd-tone-green" aria-hidden="true"><svg class="sd-icon" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></span>
+                <div>
+                    <div class="sd-strong">{{#str}}allcaughtup, block_smooth_dashboard{{/str}}</div>
+                    <div class="sd-item-sub">{{#str}}nodeadlines, block_smooth_dashboard{{/str}}</div>
+                </div>
+            </div>
+            {{/hasdeadlines}}
+        </section>
+        {{/showdeadlines}}
+    </div>
+    {{/showside}}
+
+    {{#showcourses}}
+    <section class="sd-section" aria-labelledby="{{uniqid}}-courses">
+        <div class="sd-section-head">
+            <h4 class="sd-section-title" id="{{uniqid}}-courses">{{#str}}childcourses, block_smooth_dashboard{{/str}}</h4>
+        </div>
+        {{#hascourses}}
+        <div class="sd-courses">
+            {{#courses}}
+            <article class="sd-course" aria-labelledby="{{uniqid}}-course-{{id}}">
+                <div class="sd-course-banner" aria-hidden="true">
+                    <img src="{{image}}" alt="" loading="lazy">
+                </div>
+                <div class="sd-course-body">
+                    <h5 class="sd-course-name" id="{{uniqid}}-course-{{id}}">{{{name}}}</h5>
+
+                    {{#hasprogress}}
+                    <div class="sd-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{progress}}"
+                            aria-label="{{#str}}progress, block_smooth_dashboard{{/str}}">
+                        <div class="sd-progress-bar{{#done}} is-done{{/done}}" style="width: {{progress}}%;"></div>
+                    </div>
+                    <div class="sd-progress-text">{{#str}}percentcomplete, block_smooth_dashboard, {{progress}}{{/str}}</div>
+                    {{/hasprogress}}
+
+                    {{#hasmeta}}
+                    <div class="sd-meta">
+                        {{#todotext}}<span class="sd-pill sd-pill-todo">{{todotext}}</span>{{/todotext}}
+                        {{#done}}<span class="sd-pill sd-pill-done">{{#str}}alldone, block_smooth_dashboard{{/str}}</span>{{/done}}
+                        {{#attendance}}<span class="sd-pill sd-pill-att is-{{level}}">{{text}}{{#low}} · {{#str}}low, block_smooth_dashboard{{/str}}{{/low}}</span>{{/attendance}}
+                        {{#gradetotal}}<span class="sd-pill sd-pill-grade">{{{gradetotal}}}</span>{{/gradetotal}}
+                    </div>
+                    {{/hasmeta}}
+
+                    {{#hastodo}}
+                    <div class="sd-todo">
+                        <div class="sd-todo-title">{{#str}}upnext, block_smooth_dashboard{{/str}}</div>
+                        <ul class="sd-todo-list">
+                            {{#todo}}
+                            <li>
+                                <img class="sd-todo-icon" src="{{iconurl}}" alt="{{modtype}}" title="{{modtype}}">
+                                <span class="sd-todo-name">{{{name}}}</span>
+                                {{#failed}}<span class="sd-status sd-status-overdue">{{#str}}tryagain, block_smooth_dashboard{{/str}}</span>{{/failed}}
+                            </li>
+                            {{/todo}}
+                        </ul>
+                        {{#todomore}}<span class="sd-more">{{#str}}andmore, block_smooth_dashboard, {{todomore}}{{/str}}</span>{{/todomore}}
+                    </div>
+                    {{/hastodo}}
+
+                    {{#hasgradeitems}}
+                    <details class="sd-grades">
+                        <summary class="sd-todo-title">{{#str}}gradescount, block_smooth_dashboard, {{gradecount}}{{/str}}</summary>
+                        <ul class="sd-grades-list">
+                            {{#gradeitems}}
+                            <li>
+                                <span class="sd-grade-name">{{{name}}}</span>
+                                {{#graded}}<span class="sd-grade-value">{{{grade}}}</span>{{/graded}}
+                                {{^graded}}<span class="sd-grade-value is-empty"><span aria-hidden="true">–</span><span class="sr-only visually-hidden">{{#str}}notgraded, block_smooth_dashboard{{/str}}</span></span>{{/graded}}
+                            </li>
+                            {{/gradeitems}}
+                        </ul>
+                    </details>
+                    {{/hasgradeitems}}
+
+                    {{#hasteachers}}
+                    <div class="sd-teachers">
+                        <div class="sd-todo-title">{{#str}}teachers, block_smooth_dashboard{{/str}}</div>
+                        <ul class="sd-teacher-list">
+                            {{#teachers}}
+                            <li>
+                                <span class="sd-teacher-name">{{name}}</span>
+                                {{#messageurl}}<a class="sd-action" href="{{messageurl}}">{{#str}}message, block_smooth_dashboard{{/str}}<span class="sr-only visually-hidden">: {{name}}</span></a>{{/messageurl}}
+                            </li>
+                            {{/teachers}}
+                        </ul>
+                    </div>
+                    {{/hasteachers}}
+
+                    {{#reporturl}}
+                    <a class="sd-btn sd-btn-soft" href="{{reporturl}}">
+                        {{#str}}progressreport, block_smooth_dashboard{{/str}}
+                        <svg class="sd-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                    </a>
+                    {{/reporturl}}
+                </div>
+            </article>
+            {{/courses}}
+        </div>
+        {{/hascourses}}
+        {{^hascourses}}
+        <p class="sd-empty">{{#str}}nocourses, block_smooth_dashboard{{/str}}</p>
+        {{/hascourses}}
+    </section>
+    {{/showcourses}}
+    {{/child}}
+</div>

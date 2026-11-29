@@ -33,7 +33,7 @@ if ($ADMIN->fulltree) {
         get_string('settings_sections', $plugin),
         get_string('settings_sections_desc', $plugin)
     ));
-    foreach (['greeting', 'nextclass', 'classes', 'deadlines', 'courses', 'leaderboard', 'attendance'] as $section) {
+    foreach (['greeting', 'nextclass', 'classes', 'deadlines', 'courses', 'leaderboard', 'attendance', 'parents'] as $section) {
         $settings->add(new admin_setting_configcheckbox(
             "$plugin/show$section",
             get_string("show$section", $plugin),

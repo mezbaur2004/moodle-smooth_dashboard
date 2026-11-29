@@ -44,9 +44,10 @@ class schedule {
      * @param int $limit How many classes at most.
      * @param int $days How far ahead to look.
      * @param int|null $now The current time (for tests).
+     * @param int $userid Whose classes, as that user sees the activities: 0 for the current user.
      * @return array[] Each with cmid, name, courseid, course, start, end, url and joinurl.
      */
-    public static function upcoming(array $courses, int $limit, int $days, ?int $now = null): array {
+    public static function upcoming(array $courses, int $limit, int $days, ?int $now = null, int $userid = 0): array {
         global $DB;
         if (!$courses || $limit < 1 || !\core_component::get_component_directory('mod_zoom')) {
             return [];
@@ -77,7 +78,7 @@ class schedule {
         $rows = [];
         $seen = [];
         foreach ($events as $event) {
-            $cm = self::get_cm((int) $event->courseid, (int) $event->instance);
+            $cm = self::get_cm((int) $event->courseid, (int) $event->instance, $userid);
             if (!$cm) {
                 continue;
             }
@@ -113,9 +114,10 @@ class schedule {
      *
      * @param \stdClass[] $courses The user's courses, keyed by id, in the order to list them.
      * @param int $limit How many at most.
+     * @param int $userid Whose classes, as that user sees the activities: 0 for the current user.
      * @return array[] Each with cmid, name, courseid, course, url and joinurl.
      */
-    public static function rooms(array $courses, int $limit): array {
+    public static function rooms(array $courses, int $limit, int $userid = 0): array {
         global $DB;
         if (!$courses || $limit < 1 || !\core_component::get_component_directory('mod_zoom')) {
             return [];
@@ -137,8 +139,8 @@ class schedule {
             if (!in_array($course->id, $ids)) {
                 continue;
             }
-            foreach (get_fast_modinfo($course->id)->get_instances_of('zoom') as $instance => $cm) {
-                if (!isset($ids[$instance]) || !self::get_cm((int) $course->id, (int) $instance)) {
+            foreach (get_fast_modinfo($course->id, $userid)->get_instances_of('zoom') as $instance => $cm) {
+                if (!isset($ids[$instance]) || !self::get_cm((int) $course->id, (int) $instance, $userid)) {
                     continue;
                 }
                 $rows[] = [
@@ -158,16 +160,20 @@ class schedule {
     }
 
     /**
-     * The Zoom activity of an event, if the current user can open it.
+     * The Zoom activity of an event, if the user can open it.
      *
      * @param int $courseid
      * @param int $instance The zoom id.
+     * @param int $userid 0 for the current user.
      * @return \cm_info|null
      */
-    protected static function get_cm(int $courseid, int $instance): ?\cm_info {
-        $instances = get_fast_modinfo($courseid)->get_instances_of('zoom');
+    protected static function get_cm(int $courseid, int $instance, int $userid = 0): ?\cm_info {
+        $instances = get_fast_modinfo($courseid, $userid)->get_instances_of('zoom');
         $cm = $instances[$instance] ?? null;
-        if (!$cm || !$cm->uservisible || $cm->deletioninprogress || !has_capability('mod/zoom:view', $cm->context)) {
+        if (
+            !$cm || !$cm->uservisible || $cm->deletioninprogress
+                || !has_capability('mod/zoom:view', $cm->context, $userid ?: null)
+        ) {
             return null;
         }
         return $cm;

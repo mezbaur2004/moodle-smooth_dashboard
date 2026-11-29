@@ -44,18 +44,86 @@ class courses {
     }
 
     /**
+     * Another user's enrolled courses, keyed by id: those with an active enrolment that they can
+     * access (hidden courses only when they may see hidden courses), in the order of the course
+     * list. For the current user it is enrolled().
+     *
+     * @param int $userid
+     * @return \stdClass[] With enddate, enablecompletion and showgrades too.
+     */
+    public static function enrolled_for(int $userid): array {
+        global $USER;
+        if ($userid === (int) $USER->id) {
+            return self::enrolled();
+        }
+        return enrol_get_users_courses(
+            $userid,
+            true,
+            ['enddate', 'enablecompletion', 'showgrades', 'cacherev'],
+            'visible DESC, sortorder ASC'
+        );
+    }
+
+    /**
+     * A user's course progress percentage, as the user sees the course.
+     *
+     * For the current user this is \core_completion\progress::get_course_progress_percentage().
+     * That function decides which activities count from the course as the logged-in user sees it,
+     * so for a parent looking at a child it would judge hidden and restricted activities by the
+     * parent. For anyone else the same rules are applied to that user's own view of the course.
+     *
+     * @param \stdClass $course
+     * @param int $userid
+     * @return float|null Null when completion is off, the user is not tracked or nothing counts.
+     */
+    public static function progress(\stdClass $course, int $userid): ?float {
+        global $USER;
+        if ($userid === (int) $USER->id) {
+            $progress = \core_completion\progress::get_course_progress_percentage($course, $userid);
+            return $progress === null ? null : (float) $progress;
+        }
+        $completion = new \completion_info($course);
+        if (!$completion->is_enabled() || !$completion->is_tracked_user($userid)) {
+            return null;
+        }
+        if ($completion->is_course_complete($userid)) {
+            return 100.0;
+        }
+        $cmids = [];
+        foreach (get_fast_modinfo($course, $userid)->get_cms() as $cm) {
+            if ($cm->completion == COMPLETION_TRACKING_NONE || $cm->deletioninprogress || !$cm->is_visible_on_course_page()) {
+                continue;
+            }
+            // Activities limited to other groups do not count (as in core).
+            if (!empty($cm->availability) || (int) $cm->groupmode === SEPARATEGROUPS || !empty($cm->groupingid)) {
+                $info = new \core_availability\info_module($cm);
+                if (!$info->filter_user_list([$userid => (object) ['id' => $userid]])) {
+                    continue;
+                }
+            }
+            $cmids[] = (int) $cm->id;
+        }
+        if (!$cmids) {
+            return null;
+        }
+        return $completion->count_modules_completed($userid, $cmids) / count($cmids) * 100;
+    }
+
+    /**
      * Courses in progress (not past, not future, as on My courses), without those the user has
      * removed from view there, the most recently visited first.
      *
      * @param \stdClass[] $courses From enrolled().
      * @param int $userid
+     * @param bool $withremoved Keep the courses the user removed from view: a parent sees all of
+     *     their child's courses.
      * @return \stdClass[] Keyed by id.
      */
-    public static function in_progress(array $courses, int $userid): array {
+    public static function in_progress(array $courses, int $userid, bool $withremoved = false): array {
         global $DB;
         $lastaccess = $DB->get_records_menu('user_lastaccess', ['userid' => $userid], '', 'courseid, timeaccess');
         $hidden = [];
-        foreach (get_user_preferences(null, null, $userid) as $name => $value) {
+        foreach ($withremoved ? [] : get_user_preferences(null, null, $userid) as $name => $value) {
             if (str_starts_with($name, 'block_myoverview_hidden_course_') && $value) {
                 $hidden[(int) substr($name, strlen('block_myoverview_hidden_course_'))] = true;
             }
@@ -106,7 +174,7 @@ class courses {
         if (!$completion->is_enabled() || !$completion->is_tracked_user($userid)) {
             return $card;
         }
-        $progress = \core_completion\progress::get_course_progress_percentage($course, $userid);
+        $progress = self::progress($course, $userid);
         $card['progress'] = $progress === null ? null : (int) floor($progress);
 
         $modinfo = get_fast_modinfo($course, $userid);

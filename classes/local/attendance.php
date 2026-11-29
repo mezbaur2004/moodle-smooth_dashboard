@@ -29,9 +29,9 @@ use local_zoomattendance\local\data_version;
 use local_zoomattendance\local\settings;
 
 /**
- * The current user's own Zoom attendance (course overall) per course, exactly as
- * local_zoomattendance's My Zoom attendance page shows it. Without local_zoomattendance nothing is
- * shown.
+ * A user's own Zoom attendance (course overall) per course, exactly as local_zoomattendance's My
+ * Zoom attendance page shows it to them: the current user's, or a parent's child's. Without
+ * local_zoomattendance nothing is shown.
  *
  * Course summaries are not cheap, so results are cached per user for up to an hour and rebuilt
  * as soon as local_zoomattendance's data changes (a sync, an exclusion, an enrolment).
@@ -132,6 +132,10 @@ class attendance {
      * @return float|null
      */
     protected static function course_percentage(\stdClass $course, int $userid): ?float {
+        global $USER;
+        if ($userid !== (int) $USER->id) {
+            return self::other_percentage($course, $userid);
+        }
         if (!get_fast_modinfo($course)->get_instances_of('zoom')) {
             return null;
         }
@@ -139,6 +143,41 @@ class attendance {
             return null;
         }
         $summary = course_summary::build(get_course($course->id), 0, $userid, 'local/zoomattendance:viewown');
+        return isset($summary->overall[$userid]) ? $summary->overall[$userid]->percentage() : null;
+    }
+
+    /**
+     * Another user's course overall (a parent's child), as that user sees it on their own
+     * attendance page.
+     *
+     * course_summary::build() picks the activities by the capability of the user looking, and a
+     * parent has none in their child's course. So the activities are picked here as build() picks
+     * them for the child (the child's capability, the child's view of the course), and the summary
+     * is made by course_summary's own compute(), which is protected: it is called from
+     * course_summary's scope. If that ever changes, the error is caught by percentages() and the
+     * card shows no attendance.
+     *
+     * @param \stdClass $course
+     * @param int $userid
+     * @return float|null
+     */
+    protected static function other_percentage(\stdClass $course, int $userid): ?float {
+        if (!has_capability('local/zoomattendance:viewown', \context_course::instance($course->id), $userid)) {
+            return null;
+        }
+        $cms = [];
+        foreach (get_fast_modinfo($course, $userid)->get_instances_of('zoom') as $cm) {
+            if (!$cm->deletioninprogress && has_capability('local/zoomattendance:viewown', $cm->context, $userid)) {
+                $cms[$cm->id] = $cm;
+            }
+        }
+        if (!$cms) {
+            return null;
+        }
+        $compute = \Closure::bind(static function (array $cms, int $userid): course_summary {
+            return static::compute($cms, 0, $userid);
+        }, null, course_summary::class);
+        $summary = $compute($cms, $userid);
         return isset($summary->overall[$userid]) ? $summary->overall[$userid]->percentage() : null;
     }
 }
